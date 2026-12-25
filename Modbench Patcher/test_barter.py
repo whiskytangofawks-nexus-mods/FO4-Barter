@@ -19,7 +19,7 @@ from world import Config, Copy, Records, World, load, resolve
 FOOD, WEAPON, LOOSE_MOD = 'food', 'weapon', 'loose_mod'
 CLOTHING_KEYWORD = '000800:Patch.esp'
 RESTOCK = {'Name': 'TimedVendorRestock'}
-RULES = Config(plugin='Patch.esp', mod='Patch', built_later=(), categories=('ObjectTypeFood', 'ObjectTypeWeapon'), junk_value=8, never_junk=frozenset({'BobbyPin'}), caps_list='LL_Caps_Change', caps_count=5,
+RULES = Config(plugin='Patch.esp', mod='Patch', built_later=(), categories=('ObjectTypeFood', 'ObjectTypeWeapon'), junk_value=8, never_junk=frozenset({'BobbyPin'}), no_restock=(), weapon_mods=(), caps_list='LL_Caps_Change', caps_count=5,
                deals_in={}, also_sells_from={}, removed_entries={}, settings={}, values={})
 
 
@@ -41,7 +41,7 @@ def faction(form_key: str = 'vendor', refuses_listed: bool = True, **body: Any) 
 
 BASE = (
     record('kywd', FOOD, editor_id='ObjectTypeFood'), record('kywd', WEAPON, editor_id='ObjectTypeWeapon'),
-    record('kywd', LOOSE_MOD, editor_id='ObjectTypeLooseMod'), record('flst', SHARED_REFUSALS, Items=[NO_SALE, 'keys']),
+    record('kywd', LOOSE_MOD, editor_id='ObjectTypeLooseMod'), record('kywd', 'keep', editor_id='Barter_NoRestock'), record('flst', SHARED_REFUSALS, Items=[NO_SALE, 'keys']),
     record('cont', 'template', editor_id='DynamicRestock_Template', VirtualMachineAdapter={'Scripts': [RESTOCK]}),
     record('misc', CAPS, editor_id='Caps001', Value=1), record('misc', 'pin', editor_id='BobbyPin', Value=1),
     leveled('LL_Caps_Change', CAPS), record('alch', 'stew', Keywords=[FOOD]), record('weap', 'pistol', Keywords=[WEAPON]),
@@ -125,6 +125,19 @@ def test_armor_is_no_clothing() -> None:
     assert [body['FormKey'] for body in patched.clothing] == ['dress']
 
 
+def test_a_restock_keeps_the_armor_the_data_names_which_stays_clothing() -> None:
+    patched = plan(world(record('armo', 'hat', Name='Hat', Value=10, Keywords=['own']), no_restock=('hat',)))
+    assert [(body['FormKey'], body['Keywords']) for body in patched.no_restock] == [('hat', ['own', CLOTHING_KEYWORD, 'keep'])]
+    assert patched.clothing == ()
+
+
+def test_an_aspirational_weapon_gets_the_weapon_mod_in_place_of_the_armor_mod() -> None:
+    patched = plan(world(record('omod', 'for_armor', editor_id='mod_Aspiration_Armor_IncreasedCostHeavy'),
+                         record('omod', 'for_weapon', editor_id='mod_Aspiration_Weapon_IncreasedCost_10'),
+                         record('flst', 'mods', Items=['stagger', 'for_armor']), weapon_mods=('mods',)))
+    assert [body['Items'] for body in patched.weapon_mods] == [['stagger', 'for_weapon']]
+
+
 def test_doctors_lose_the_chems_the_data_removes_and_so_refuse_them() -> None:
     held = world(faction(), container('chest', ['doctor']), leveled('doctor', 'chems', 'stew'), leveled('chems', 'pistol'),
                  removed_entries={'doctor': frozenset({'chems'})})
@@ -139,8 +152,8 @@ def test_the_winning_copy_is_the_latest() -> None:
 
 def test_a_vendor_a_chest_or_a_list_that_the_load_order_lacks_is_left_out_and_named() -> None:
     held = world(faction(), container('chest', ['stew']), container('linked', ['pistol']), deals_in={'other vendor': frozenset()},
-                 also_sells_from={'vendor': ('linked', 'other chest')}, removed_entries={'other list': frozenset({'chems'})})
-    assert held.absent == ('chems', 'other chest', 'other list', 'other vendor')
+                 also_sells_from={'vendor': ('linked', 'other chest')}, removed_entries={'other list': frozenset({'chems'})}, no_restock=('other hat',), weapon_mods=('other mods',))
+    assert held.absent == ('chems', 'other chest', 'other hat', 'other list', 'other mods', 'other vendor')
     assert only_trade(plan(held)).refused == ('ObjectTypeClothing',)
 
 

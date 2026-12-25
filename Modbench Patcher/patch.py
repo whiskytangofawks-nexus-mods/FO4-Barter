@@ -37,7 +37,7 @@ def main() -> None:
     world = resolve(fetch((config.plugin, *config.built_later)), config)
     patched = plan(world)
     records = [*(trade.faction for trade in patched.trades if trade.faction is not None), *patched.containers, *patched.lists, *patched.junk,
-               *patched.clothing, *patched.settings, *(medit.NewRecord(record_type, body) for record_type, body in new_records(patched, config))]
+               *patched.clothing, *patched.no_restock, *patched.weapon_mods, *patched.settings, *(medit.NewRecord(record_type, body) for record_type, body in new_records(patched, config))]
     plugin = medit.make_patch_plugin(config.plugin, config.mod, records, flags=['Small'], replace=True)
     for diagnostic in plugin.diagnostics:
         log.warning('%s: %s', diagnostic.form_key, diagnostic.message)

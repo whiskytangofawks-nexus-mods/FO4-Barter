@@ -1,0 +1,24 @@
+{
+  "MutagenObjectType": "ArmorModification",
+  "FormKey": "248380:Fallout4.esm",
+  "EditorID": "mod_Aspiration_Armor_IncreasedCost_100",
+  "Description": {
+    "TargetLanguage": "English",
+    "Value": ""
+  },
+  "Properties": [
+    {
+      "MutagenObjectType": "ObjectModFloatProperty<Armor+Property>",
+      "Property": "Value",
+      "Value": 100.0,
+      "FunctionType": "MultAndAdd"
+    },
+    {
+      "MutagenObjectType": "ObjectModFormLinkIntProperty<Armor+Property>",
+      "Property": "Keywords",
+      "Record": "000807:Barter.esp",
+      "Value": 1,
+      "FunctionType": "Add"
+    }
+  ]
+}

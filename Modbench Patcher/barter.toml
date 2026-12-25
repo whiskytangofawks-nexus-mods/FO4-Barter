@@ -22,6 +22,17 @@ categories = [
 junk_value = 8
 # Currency and tools, which stay in trade whatever they are worth.
 never_junk = ["Caps001", "BobbyPin"]
+# Armor that a restock never takes, beside all that holds an aspirational mod.
+no_restock = ["DLC03_V118Hat_DONOTPLACE"]
+# The mods of aspirational weapons that the game gives an armor's aspirational mod, which marks no weapon: each gets the weapon's in its place.
+weapon_mods = [
+"DLC03_CustomAspirationMods_Flamer",
+"DLC03_CustomAspirationMods_HarpoonGun",
+"DLC03_CustomAspirationMods_LeverGun",
+"DLC03_CustomAspirationMods_MeatHook",
+"DLC03_CustomAspirationMods_PoleHook",
+"DLC03_CustomAspirationMods_RadiumRifle",
+]
 
 [patch]
 plugin = "Barter - Patch.esp"

@@ -12,6 +12,13 @@
       "Property": "Value",
       "Value": 2000,
       "FunctionType": "Add"
+    },
+    {
+      "MutagenObjectType": "ObjectModFormLinkIntProperty<Armor+Property>",
+      "Property": "Keywords",
+      "Record": "000807:Barter.esp",
+      "Value": 1,
+      "FunctionType": "Add"
     }
   ]
 }

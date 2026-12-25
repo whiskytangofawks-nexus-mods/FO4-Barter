@@ -18,6 +18,7 @@ from world import (
     KEYWORDS,
     LEVELED_LIST,
     MISC,
+    OBJECT_MOD,
     REFERENCE,
     RESTOCK_TEMPLATE,
     SETTING,
@@ -36,6 +37,9 @@ POWER_ARMOR = '04D8A1:Fallout4.esm'
 LOOSE_MOD = 'ObjectTypeLooseMod'
 CLOTHING = 'ObjectTypeClothing'
 CLOTHING_KEYWORD = 0x800
+NO_RESTOCK = 'Barter_NoRestock'
+ARMOR_ASPIRATION = 'mod_Aspiration_Armor_'
+WEAPON_ASPIRATION = 'mod_Aspiration_Weapon_IncreasedCost_10'
 FIRST_LIST = 0x801
 VENDOR_VALUES = 'VendorValues'
 REFUSES_WHAT_IS_LISTED = 'BuySellEverythingNotInList'
@@ -67,6 +71,8 @@ class Patched:
     lists: tuple[JsonRecord, ...]
     junk: tuple[JsonRecord, ...]
     clothing: tuple[JsonRecord, ...]
+    no_restock: tuple[JsonRecord, ...]
+    weapon_mods: tuple[JsonRecord, ...]
     settings: tuple[JsonRecord, ...]
 
 
@@ -102,6 +108,13 @@ class Market:
     @cached_property
     def clothing(self) -> Mapping[str, Copy]:
         return {held.form_key: _with_keyword(held, self.world.config.own_form_key(CLOTHING_KEYWORD)) for held in self.world.records.values() if held.record_type == ARMOR and is_clothing(held)}
+
+    @cached_property
+    def no_restock(self) -> Mapping[str, Copy]:
+        """Each armor that the data keeps from a restock."""
+        keyword = self.world.named(KEYWORD, NO_RESTOCK)
+        named = (self.world.named(ARMOR, name) for name in self.world.config.no_restock)
+        return {form_key: _with_keyword(self.clothing.get(form_key) or self.world.records[form_key], keyword) for form_key in named}
 
     @cached_property
     def junk(self) -> Mapping[str, Copy]:
@@ -154,6 +167,13 @@ def _items(container: Copy) -> Iterator[str]:
     return (entry[ITEM][ITEM] for entry in container.body.get(ITEMS) or [])
 
 
+def _weapon_mods(world: World, name: str) -> JsonRecord:
+    """The mods list with the weapon's aspirational mod in place of the armor's."""
+    held = world.records[world.named(FORM_LIST, name)].body
+    armor = {form_key for (record_type, editor_id), form_key in world.form_keys.items() if record_type == OBJECT_MOD and ARMOR_ASPIRATION in editor_id}
+    return {**held, ITEMS: [world.named(OBJECT_MOD, WEAPON_ASPIRATION) if mod in armor else mod for mod in held[ITEMS]]}
+
+
 def _container(market: Market, container: Copy) -> JsonRecord:
     """The container with few caps, and restocked by the script in place of the game."""
     world = market.world
@@ -193,7 +213,9 @@ def plan(world: World) -> Patched:
     return Patched(tuple(_trade(market, vendor, FIRST_LIST + index) for index, vendor in enumerate(world.vendors)),
                    tuple(_container(market, world.records[form_key]) for form_key in containers),
                    tuple(held.body for held in market.lists.values()), tuple(held.body for held in market.junk.values()),
-                   tuple(held.body for held in market.clothing.values()), tuple(settings))
+                   tuple(held.body for form_key, held in market.clothing.items() if form_key not in market.no_restock),
+                   tuple(held.body for held in market.no_restock.values()), tuple(_weapon_mods(world, name) for name in world.config.weapon_mods),
+                   tuple(settings))
 
 
 def new_records(patched: Patched, config: Config) -> Iterator[tuple[str, JsonRecord]]:

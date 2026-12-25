@@ -23,8 +23,9 @@ MISC = 'misc'
 ARMOR = 'armo'
 SETTING = 'gmst'
 KEYWORD = 'kywd'
+OBJECT_MOD = 'omod'
 WHOLE_TYPES = (FACTION, CONTAINER, LEVELED_LIST, FORM_LIST, MISC, ARMOR, SETTING, KEYWORD)
-OTHER_ITEM_TYPES = ('weap', 'ammo', 'alch', 'book', 'keym', 'omod')
+OTHER_ITEM_TYPES = ('weap', 'ammo', 'alch', 'book', 'keym', OBJECT_MOD)
 KEYWORDS = 'Keywords'
 ENTRIES = 'Entries'
 DATA = 'Data'
@@ -63,6 +64,8 @@ class Config:
     categories: tuple[str, ...]
     junk_value: int
     never_junk: frozenset[str]
+    no_restock: tuple[str, ...]
+    weapon_mods: tuple[str, ...]
     caps_list: str
     caps_count: int
     deals_in: Mapping[str, frozenset[str]]
@@ -106,7 +109,7 @@ def load(changes: Path | None = None) -> Config:
     if unknown := changed.keys() - data.keys():
         raise ValueError(f'The patcher has no {", ".join(sorted(unknown))} to change.')
     data |= {name: data[name] | value if isinstance(value, dict) else value for name, value in changed.items()}
-    return Config(data['patch']['plugin'], data['patch']['mod'], tuple(data['patch']['built_later']), tuple(data['categories']), data['junk_value'], frozenset(data['never_junk']), data['caps']['list'], data['caps']['count'],
+    return Config(data['patch']['plugin'], data['patch']['mod'], tuple(data['patch']['built_later']), tuple(data['categories']), data['junk_value'], frozenset(data['never_junk']), tuple(data['no_restock']), tuple(data['weapon_mods']), data['caps']['list'], data['caps']['count'],
                   {name: frozenset(kinds) for name, kinds in data['deals_in'].items()},
                   {name: tuple(containers) for name, containers in data['also_sells_from'].items()},
                   {name: frozenset(lists) for name, lists in data['removed_entries'].items()}, data['settings'], data['values'])
@@ -136,10 +139,14 @@ def _present(config: Config, vendors: Collection[Vendor], form_keys: Collection[
     """The data without the names that the load order lacks, and those names."""
     chests = {name for names in config.also_sells_from.values() for name in names if (CONTAINER, name) not in form_keys}
     lists = {name for held, removed in config.removed_entries.items() for name in (held, *removed) if (LEVELED_LIST, name) not in form_keys}
+    armor = {name for name in config.no_restock if (ARMOR, name) not in form_keys}
+    mods = {name for name in config.weapon_mods if (FORM_LIST, name) not in form_keys}
     factions = (config.deals_in.keys() | config.also_sells_from.keys()) - {vendor.faction.editor_id for vendor in vendors}
     return replace(config, also_sells_from={faction: tuple(name for name in names if name not in chests) for faction, names in config.also_sells_from.items()},
-                   removed_entries={held: removed - lists for held, removed in config.removed_entries.items() if held not in lists}), tuple(
-        sorted(chests | lists | factions))
+                   removed_entries={held: removed - lists for held, removed in config.removed_entries.items() if held not in lists},
+                   no_restock=tuple(name for name in config.no_restock if name not in armor),
+                   weapon_mods=tuple(name for name in config.weapon_mods if name not in mods)), tuple(
+        sorted(chests | lists | factions | armor | mods))
 
 
 def resolve(records: Records, config: Config) -> World:

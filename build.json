@@ -1,4 +1,4 @@
 {"version":1,"steps":[
-{"copy":["MCM","Scripts","Modbench Patcher/README.md","Modbench Patcher/barter.py","Modbench Patcher/barter.toml","Modbench Patcher/patch.py","Modbench Patcher/world.py"]},
+{"copy":["MCM","Scripts"]},
 {"compile":["Barter.esp"]}
 ]}

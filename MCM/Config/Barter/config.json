@@ -26,7 +26,7 @@
     {
       "text": "Restock Percentage",
       "type": "slider",
-      "help": "How much of a vendor's stock each restock replaces, for every 25 or so caps they hold. The more caps you spend with a vendor, the more new stock they bring in.",
+      "help": "How much of a vendor's stock each restock replaces, for each time their caps match the caps that new stock brings. The more caps you spend with a vendor, the more new stock they bring in.",
       "valueOptions": {
         "sourceType": "GlobalValue",
         "sourceForm": "Barter.esp|801",
