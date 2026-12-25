@@ -1,0 +1,19 @@
+{
+  "FormKey": "00841F:DLCRobot.esm",
+  "EditorID": "DLC01_BookBurnt02",
+  "ObjectBounds": {
+    "First": "-13, -7, 0",
+    "Second": "14, 10, 3"
+  },
+  "PreviewTransform": "1D8455:Fallout4.esm",
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Ruined Technical Manual"
+  },
+  "Model": {
+    "File": "Props\\BurntBook02.nif",
+    "Data": "0x0400000000000000000000000000000000000000"
+  },
+  "Value": 1,
+  "Weight": 0.3
+}

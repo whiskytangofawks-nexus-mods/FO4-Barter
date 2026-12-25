@@ -1,0 +1,15 @@
+*
+!/.gitignore
+!/.gitattributes
+!/build.json
+!/plugin-source/
+!/plugin-source/**
+!/Barter.manifest.json
+!/MCM/
+!/MCM/**
+!/Scripts/
+!/Scripts/**
+!/Modbench Patcher/
+!/Modbench Patcher/*.*
+!/.github/
+!/.github/**

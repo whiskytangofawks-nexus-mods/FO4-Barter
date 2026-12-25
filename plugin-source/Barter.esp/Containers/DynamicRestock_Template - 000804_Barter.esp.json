@@ -1,0 +1,44 @@
+{
+  "FormKey": "000804:Barter.esp",
+  "EditorID": "DynamicRestock_Template",
+  "VirtualMachineAdapter": {
+    "Scripts": [
+      {
+        "Name": "TimedVendorRestock",
+        "Properties": [
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "Caps001",
+            "Object": "00000F:Fallout4.esm"
+          },
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "HolderContainer",
+            "Object": "000803:Barter.esp"
+          },
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "iAvgHoursVendorRestock",
+            "Object": "000800:Barter.esp"
+          },
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "iAvgVendorRestockPercent",
+            "Object": "000801:Barter.esp"
+          }
+        ]
+      }
+    ]
+  },
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Locker"
+  },
+  "Model": {
+    "File": "Markers\\EditorMarkers\\ContainerMarker.nif",
+    "Data": "0x0400000000000000000000000000000000000000"
+  },
+  "Flags": [
+    "Respawns"
+  ]
+}

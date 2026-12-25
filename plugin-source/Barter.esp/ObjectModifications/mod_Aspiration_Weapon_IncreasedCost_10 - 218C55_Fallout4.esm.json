@@ -1,0 +1,17 @@
+{
+  "MutagenObjectType": "WeaponModification",
+  "FormKey": "218C55:Fallout4.esm",
+  "EditorID": "mod_Aspiration_Weapon_IncreasedCost_10",
+  "Description": {
+    "TargetLanguage": "English",
+    "Value": ""
+  },
+  "Properties": [
+    {
+      "MutagenObjectType": "ObjectModIntProperty<Weapon+Property>",
+      "Property": "Value",
+      "Value": 500,
+      "FunctionType": "Add"
+    }
+  ]
+}

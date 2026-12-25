@@ -1,0 +1,17 @@
+{
+  "MutagenObjectType": "ArmorModification",
+  "FormKey": "051586:DLCCoast.esm",
+  "EditorID": "DLC03_mod_Aspiration_Armor_IncreasedCostHeavyVery",
+  "Description": {
+    "TargetLanguage": "English",
+    "Value": ""
+  },
+  "Properties": [
+    {
+      "MutagenObjectType": "ObjectModIntProperty<Armor+Property>",
+      "Property": "Value",
+      "Value": 2500,
+      "FunctionType": "Add"
+    }
+  ]
+}

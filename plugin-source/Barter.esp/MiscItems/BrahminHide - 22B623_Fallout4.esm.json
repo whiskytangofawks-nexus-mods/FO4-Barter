@@ -1,0 +1,26 @@
+{
+  "FormKey": "22B623:Fallout4.esm",
+  "EditorID": "BrahminHide",
+  "ObjectBounds": {
+    "First": "-5, -13, 0",
+    "Second": "5, 14, 10"
+  },
+  "PreviewTransform": "248C88:Fallout4.esm",
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Brahmin Hide"
+  },
+  "Model": {
+    "File": "SetDressing\\Hides\\MoleratHide.nif",
+    "Data": "0x040000000400000000000000020000000200000050074732646473002480BEDA896B4151646473002480BEDA978294B1646473002480BEDA0F2C2A00646473001CDB88C519FA57D46267736D7F4F20BF0525EBDF6267736DD550C98A",
+    "MaterialSwap": "2458B0:Fallout4.esm"
+  },
+  "Value": 30,
+  "Weight": 2.0,
+  "Components": [
+    {
+      "Component": "01FAAE:Fallout4.esm",
+      "Count": 4
+    }
+  ]
+}

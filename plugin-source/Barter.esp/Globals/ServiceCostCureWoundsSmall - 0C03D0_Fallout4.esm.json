@@ -1,0 +1,14 @@
+{
+  "MutagenObjectType": "GlobalFloat",
+  "FormKey": "0C03D0:Fallout4.esm",
+  "MajorRecordFlagsRaw": 64,
+  "EditorID": "ServiceCostCureWoundsSmall",
+  "Fallout4MajorRecordFlags": [
+    "0x40"
+  ],
+  "MajorFlags": [
+    "Constant"
+  ],
+  "Data": 75.0,
+  "OutputChar": true
+}

@@ -1,0 +1,14 @@
+{
+  "MutagenObjectType": "GlobalFloat",
+  "FormKey": "0C03D3:Fallout4.esm",
+  "MajorRecordFlagsRaw": 64,
+  "EditorID": "ServiceCostCureAddict",
+  "Fallout4MajorRecordFlags": [
+    "0x40"
+  ],
+  "MajorFlags": [
+    "Constant"
+  ],
+  "Data": 150.0,
+  "OutputChar": true
+}

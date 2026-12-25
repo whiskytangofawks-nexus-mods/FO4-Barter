@@ -1,0 +1,39 @@
+{
+  "modName": "Barter",
+  "displayName": "Barter",
+  "minMcmVersion": 1,
+  "pluginRequirements": [
+    "Barter.esp"
+  ],
+  "content": [
+    {
+      "text": "<p align='center'><font size='30'>Barter</font></p>",
+      "html": true,
+      "type": "text"
+    },
+    {
+      "text": "Average Restock Timer",
+      "type": "slider",
+      "help": "Average time for vendor restock, in hours (+/- 50%)",
+      "valueOptions": {
+        "sourceType": "GlobalValue",
+        "sourceForm": "Barter.esp|1800",
+		"min": 24,
+		"max": 240,
+		"step": 12
+      }
+    },
+    {
+      "text": "Average Restock Percentage",
+      "type": "slider",
+      "help": "Average percentage of vendor stock that is replaced during a restock. Restock percentage is influenced by how many caps a vendor has. The more caps they have during a restock event, the larger percentage of their stock will be exchanged",
+      "valueOptions": {
+        "sourceType": "GlobalValue",
+        "sourceForm": "Barter.esp|1801",
+		"min": 10,
+		"max": 90,
+		"step": 5
+      }
+    }
+  ]
+}

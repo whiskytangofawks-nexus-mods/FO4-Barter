@@ -1,0 +1,14 @@
+{
+  "MutagenObjectType": "GlobalFloat",
+  "FormKey": "026A98:Fallout4.esm",
+  "MajorRecordFlagsRaw": 64,
+  "EditorID": "ServiceCostRentRoom",
+  "Fallout4MajorRecordFlags": [
+    "0x40"
+  ],
+  "MajorFlags": [
+    "Constant"
+  ],
+  "Data": 20.0,
+  "OutputChar": true
+}

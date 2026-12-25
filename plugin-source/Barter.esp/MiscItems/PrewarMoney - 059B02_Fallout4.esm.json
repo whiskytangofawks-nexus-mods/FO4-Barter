@@ -1,0 +1,22 @@
+{
+  "FormKey": "059B02:Fallout4.esm",
+  "EditorID": "PrewarMoney",
+  "ObjectBounds": {
+    "First": "-7, -3, 0",
+    "Second": "7, 3, 4"
+  },
+  "PreviewTransform": "06AAC0:Fallout4.esm",
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Stack of Pre-War Money"
+  },
+  "Model": {
+    "File": "Props\\Money_Prewar.nif",
+    "Data": "0x040000000300000000000000010000000000000061EA5FB164647300B7D70CE1B88659D264647300B7D70CE1A66F8C3264647300B7D70CE1"
+  },
+  "Keywords": [
+    "0A729B:Fallout4.esm"
+  ],
+  "Value": 2,
+  "Weight": 0.25
+}

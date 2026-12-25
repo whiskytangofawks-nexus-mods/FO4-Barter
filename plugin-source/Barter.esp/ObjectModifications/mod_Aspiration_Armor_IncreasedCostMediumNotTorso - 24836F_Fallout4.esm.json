@@ -1,0 +1,17 @@
+{
+  "MutagenObjectType": "ArmorModification",
+  "FormKey": "24836F:Fallout4.esm",
+  "EditorID": "mod_Aspiration_Armor_IncreasedCostMediumNotTorso",
+  "Description": {
+    "TargetLanguage": "English",
+    "Value": ""
+  },
+  "Properties": [
+    {
+      "MutagenObjectType": "ObjectModIntProperty<Armor+Property>",
+      "Property": "Value",
+      "Value": 500,
+      "FunctionType": "Add"
+    }
+  ]
+}

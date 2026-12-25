@@ -1,0 +1,19 @@
+{
+  "FormKey": "1F932D:Fallout4.esm",
+  "EditorID": "DN070_BurntBook01b",
+  "ObjectBounds": {
+    "First": "-13, -7, 0",
+    "Second": "12, 10, 3"
+  },
+  "PreviewTransform": "1D8455:Fallout4.esm",
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Ruined Book"
+  },
+  "Model": {
+    "File": "Props\\BurntBook01.nif",
+    "Data": "0x040000000300000000000000010000000100000083207D9664647300B7D70CE15A4C7BF564647300B7D70CE144A5AE1564647300B7D70CE1DCA3DF396267736DAEEF2E19"
+  },
+  "Value": 1,
+  "Weight": 0.3
+}

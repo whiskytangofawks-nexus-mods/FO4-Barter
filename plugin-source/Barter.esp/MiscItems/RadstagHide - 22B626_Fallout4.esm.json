@@ -1,0 +1,26 @@
+{
+  "FormKey": "22B626:Fallout4.esm",
+  "EditorID": "RadstagHide",
+  "ObjectBounds": {
+    "First": "-5, -13, 0",
+    "Second": "5, 14, 10"
+  },
+  "PreviewTransform": "0276A8:Fallout4.esm",
+  "Name": {
+    "TargetLanguage": "English",
+    "Value": "Radstag Hide"
+  },
+  "Model": {
+    "File": "SetDressing\\Hides\\MoleratHide.nif",
+    "Data": "0x040000000400000000000000020000000200000097E2C115646473002480BEDA4E8EC776646473002480BEDA50671296646473002480BEDA0F2C2A00646473001CDB88C50A557BCE6267736D7F4F20BF0525EBDF6267736DD550C98A",
+    "MaterialSwap": "2458AE:Fallout4.esm"
+  },
+  "Value": 35,
+  "Weight": 2.0,
+  "Components": [
+    {
+      "Component": "01FAAE:Fallout4.esm",
+      "Count": 4
+    }
+  ]
+}
