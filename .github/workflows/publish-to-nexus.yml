@@ -1,4 +1,5 @@
-# Uploads a release's zip to Nexus as the next version of this mod's file. LitR's tools/publish-mod makes the release.
+# Uploads a release's zip to Nexus as the next version of this mod's file, and then the Modbench patcher as the next version of its own.
+# LitR's tools/publish-mod makes the release.
 name: Publish to Nexus
 
 on:
@@ -6,9 +7,8 @@ on:
     types: [published]
 
 env:
-  # As the Nexus page shows them: the mod's ID, and any version of the file this mod publishes.
+  # As the Nexus page shows it.
   NEXUS_MOD: "72654"
-  NEXUS_FILE: "328369"
 
 defaults:
   run:
@@ -18,17 +18,37 @@ jobs:
   publish:
     runs-on: ubuntu-slim
     timeout-minutes: 15
+    strategy:
+      # The patcher needs the mod's new version, so it goes up second, and not at all when the mod's upload fails.
+      max-parallel: 1
+      matrix:
+        # Any version of each file, by the ID the Nexus page shows.
+        include:
+          - file: "328369"
+            requirements: .github/nexus-requirements.json
+          - file: "428433"
+            requirements: .github/nexus-requirements-patcher.json
+            folder: Modbench Patcher
+    env:
+      NEXUS_FILE: ${{ matrix.file }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            Modbench Patcher
 
-      - name: Download the release's zip
+      - name: Get the zip
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
+          FOLDER: ${{ matrix.folder }}
         run: |
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.zip'
+          if [ -n "$FOLDER" ]; then
+            git archive -o "Barter - $FOLDER ${TAG#v}.zip" HEAD "$FOLDER" ":(exclude)$FOLDER/test_*.py"
+          else
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.zip'
+          fi
           echo "zip=$(ls *.zip)" >> "$GITHUB_ENV"
           echo "version=${TAG#v}" >> "$GITHUB_ENV"
 
@@ -59,17 +79,18 @@ jobs:
             echo NEXUS_EOF
           } >> "$GITHUB_ENV"
 
-      # nexus-requirements.json names each requirement's files by the IDs the Nexus page shows; any one of them meets it.
+      # The requirements name each one's files by the IDs the Nexus page shows, after the game's name where it is not Fallout 4; any one of them meets it.
       - name: Read the requirements
         env:
           KEY: ${{ secrets.NEXUSMODS_API_KEY }}
         run: |
-          req=.github/nexus-requirements.json
-          [ -f "$req" ] || exit 0
+          req=${{ matrix.requirements }}
           api() { curl -fsS -H "apikey: $KEY" "https://api.nexusmods.com/v3$1"; }
           ids='{}'
           for id in $(jq -r '.files[]?[]' "$req" | sort -u); do
-            version_id=$(api "/games/fallout4/mod-file-versions/$id" | jq -er .data.id)
+            game=fallout4
+            [[ $id != */* ]] || game=${id%/*}
+            version_id=$(api "/games/$game/mod-file-versions/${id##*/}" | jq -er .data.id)
             ids=$(jq -c --arg k "$id" --arg v "$version_id" '.[$k] = $v' <<<"$ids")
           done
           dlcs=$(api /games/fallout4/dlcs)
