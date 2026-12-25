@@ -1,0 +1,62 @@
+# A file named to patch.py holds changes to this data: its lists and numbers replace these, and its tables add to these.
+# A vendor, chest or leveled list that the load order lacks is left out, and the report names it.
+
+# The keywords by which a vendor deals in a kind of item: a vendor refuses each one that nothing in their stock holds.
+# The game's ObjectTypeChem covers medicine too, so the addictive chems have their own.
+categories = [
+"CA_ObjType_ChemBad",
+"ObjectTypeFood",
+"ObjectTypeAlcohol",
+"ObjectTypeWater",
+"ObjectTypeNukaCola",
+"ObjectTypeAmmo",
+"ObjectTypeSyringerAmmo",
+"ObjectTypeWeapon",
+"ObjectTypeArmor",
+"ArmorTypePower",
+"ObjectTypeLooseMod",
+"WeaponTypeExplosive",
+"dn_weap_Pipe",
+]
+# A miscellaneous item worth this or less is junk, which no vendor takes.
+junk_value = 8
+# Currency and tools, which stay in trade whatever they are worth.
+never_junk = ["Caps001", "BobbyPin"]
+
+[patch]
+plugin = "Barter - Patch.esp"
+mod = "Barter - Patch"
+# Plugins built from what the patch makes: the patch reads the load order without them.
+built_later = []
+
+# What a vendor carries in place of the caps lists in their stock: 5 rolls of 1 to 9 caps.
+[caps]
+list = "LL_Caps_Change"
+count = 5
+
+# A vendor cannot sell what they refuse, and these sell a unique that their stock does not hold.
+[deals_in]
+Vault81RepairShopFaction = ["ObjectTypeWeapon", "ObjectTypeArmor"]
+DLC03Acadia_ServicesAster = ["ObjectTypeArmor"]
+DLC03CoA_ServicesArchemist = ["ObjectTypeArmor"]
+DLC04VendorFactionAaronCorbett = ["ObjectTypeWeapon"]
+DLC04VendorFactionKatelynAlden = ["ObjectTypeWeapon"]
+
+# A settlement's shop sells from chests that a script links to the settler, one for each level of the shop and one for each special vendor, and not from its faction's container.
+[also_sells_from]
+WorkshopVendorFactionArmor = ["WorkshopVendorChestArmor01", "WorkshopVendorChestArmor02", "WorkshopVendorChestArmor03", "WorkshopVendorChestArmor04", "TNCA_WorkshopVendorChestArmor04_Twinkle"]
+WorkshopVendorFactionBar = ["WorkshopVendorChestBar01", "WorkshopVendorChestBar02", "WorkshopVendorChestBar03", "WorkshopVendorChestBar04"]
+WorkshopVendorFactionClinic = ["WorkshopVendorChestClinic01", "WorkshopVendorChestClinic02", "WorkshopVendorChestClinic03"]
+WorkshopVendorFactionClothing = ["WorkshopVendorChestClothing01", "WorkshopVendorChestClothing02", "WorkshopVendorChestClothing03", "WorkshopVendorChestClothing04"]
+WorkshopVendorFactionMisc = ["WorkshopVendorChestMisc01", "WorkshopVendorChestMisc02", "WorkshopVendorChestMisc03", "WorkshopVendorChestMisc04", "WorkshopVendorChestMisc04TraderRylee", "DLC04WorkshopRaiderVendorChestDisciples", "DLC04WorkshopRaiderVendorChestOperators", "DLC04WorkshopRaiderVendorChestPack"]
+WorkshopVendorFactionWeapons = ["WorkshopVendorChestWeapon01", "WorkshopVendorChestWeapon02", "WorkshopVendorChestWeapon03", "WorkshopVendorChestWeapon04", "WorkshopVendorChestWeapon04BSS", "WorkshopVendorChestWeaponRonnieShaw"]
+
+# Leveled lists that lose the entries named.
+[removed_entries]
+
+# The restock script takes the place of the game's own reset of each vendor's stock.
+[settings]
+iDaysToRespawnVendor = 999
+
+# Miscellaneous items whose value changes.
+[values]
