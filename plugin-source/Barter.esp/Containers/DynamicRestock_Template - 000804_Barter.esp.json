@@ -25,6 +25,16 @@
             "MutagenObjectType": "ScriptObjectProperty",
             "Name": "iAvgVendorRestockPercent",
             "Object": "000801:Barter.esp"
+          },
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "iMinVendorRestockPercent",
+            "Object": "000805:Barter.esp"
+          },
+          {
+            "MutagenObjectType": "ScriptObjectProperty",
+            "Name": "iMaxVendorRestockPercent",
+            "Object": "000806:Barter.esp"
           }
         ]
       }

@@ -1,0 +1,7 @@
+{
+  "MutagenObjectType": "GlobalFloat",
+  "FormKey": "000805:Barter.esp",
+  "EditorID": "iMinVendorRestockPercent",
+  "Data": 15.0,
+  "OutputChar": true
+}

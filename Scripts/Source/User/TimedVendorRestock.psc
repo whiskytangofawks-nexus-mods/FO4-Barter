@@ -1,101 +1,80 @@
 Scriptname TimedVendorRestock extends ObjectReference
+{Restocks a vendor's container a share at a time. The more caps the vendor holds, the larger the share of their stock that new stock replaces.}
 
 Form Property Caps001 Auto Const
 Container Property HolderContainer Auto Const
 
 GlobalVariable Property iAvgHoursVendorRestock Auto Const
 GlobalVariable Property iAvgVendorRestockPercent Auto Const
-
-;-------------------------------------------------------------------------
+{The percentage replaced for each time the vendor's caps hold the caps of a new stock.}
+GlobalVariable Property iMinVendorRestockPercent Auto Const
+GlobalVariable Property iMaxVendorRestockPercent Auto Const
 
 bool bTimerRunning = false
 
-;-------------------------------------------------------------------------
+;a settlement shop's chest is in a cell that never loads
+Event OnInit()
+	StartTimerOnce()
+EndEvent
 
 Event OnLoad()
-	if !bTimerRunning
-		debug.trace("Starting timer onLoad for: " + GetBaseObject().getFormId())
+	StartTimerOnce()
+EndEvent
+
+Event OnTimerGameTime(int aiTimerID)
+	if aiTimerID == GetBaseObject().GetFormID()
+		RestockVendor()
 		StartVendorRestockTimer()
 	endIf
 EndEvent
 
-Event OnTimerGameTime(int aiTimerID)
-  If aiTimerID == GetBaseObject().getFormId()
-    bTimerRunning = false
-	debug.trace("Vender restock timer expired: " + GetBaseObject().getFormId())
-	RestockVendor()
-	StartVendorRestockTimer()
-  EndIf
-EndEvent
+Function StartTimerOnce()
+	if !bTimerRunning
+		StartVendorRestockTimer()
+	endIf
+EndFunction
 
 Function StartVendorRestockTimer()
-	;start a timer with +/- 50% of average
-	int min = iAvgHoursVendorRestock.getValueInt() - (iAvgHoursVendorRestock.getValueInt()/2)
-	int max = iAvgHoursVendorRestock.getValueInt() + (iAvgHoursVendorRestock.getValueInt()/2)
-	int iHoursToRespawn =  utility.RandomInt(min, max)
-  	StartTimerGameTime(iHoursToRespawn, GetBaseObject().getFormId())
 	bTimerRunning = true
-	debug.trace("Started timer for vendor restock: " + iHoursToRespawn + "hours, " + GetBaseObject().getFormId())
-endFunction
+	int average = iAvgHoursVendorRestock.GetValueInt()
+	StartTimerGameTime(Utility.RandomInt(average - average / 2, average + average / 2), GetBaseObject().GetFormID())
+EndFunction
 
-function RestockVendor()
-	ObjectReference holderRef = placeAtMe(HolderContainer, 1, false, true, false)
-	
-	;treat caps as a number, not as an item
-	float vendorCaps = GetItemCount(caps001) as float
-	debug.trace(self + "RestockVendor() Getting vendor starting caps count: " + vendorCaps + " for vendor " +  GetBaseObject().getFormId())
-	
-	self.RemoveAllItems(holderRef)
-	reset()
+Function RestockVendor()
+	ObjectReference oldStock = PlaceAtMe(HolderContainer, 1, false, true, false)
+	int vendorCaps = GetItemCount(Caps001)
+	RemoveAllItems(oldStock)
+	Reset()
 
-	float restockCaps = GetItemCount(caps001) as float
+	float replaced = GetShareReplaced(vendorCaps, GetItemCount(Caps001))
+	RemoveShare(self, 1.0 - replaced)
+	RemoveShare(oldStock, replaced)
+	oldStock.RemoveAllItems(self)
 
-	float capsRatio = vendorCaps / restockCaps
-	float restockRate = iAvgVendorRestockPercent.getValue()/100.0
-	float sellRate =  capsRatio * restockRate
+	oldStock.Delete()
+EndFunction
 
-	debug.trace(self + "RestockVendor(): " + vendorCaps + "/" + restockCaps + " * " + restockRate + "=" + sellRate + " for vendor:" +  GetBaseObject().getFormId())
-	
-	if sellRate > 0.9 
-		sellRate = 0.9
-	elseIf sellRate < 0.1
-		sellRate = 0.1
+float Function GetShareReplaced(int vendorCaps, int newCaps)
+	if newCaps < 1
+		newCaps = 1
 	endIf
+	float percent = iAvgVendorRestockPercent.GetValue() * vendorCaps / newCaps
+	return Math.Max(iMinVendorRestockPercent.GetValue(), Math.Min(iMaxVendorRestockPercent.GetValue(), percent)) / 100.0
+EndFunction
 
-	;Get rid of the inverse percentage of the new inventory
-	moveContainerPercentage(self, none, 1-sellRate)
-
-	;Add percentage of inventory inventory back
-	moveContainerPercentage(holderRef, self, sellRate)
-
-	holderRef.RemoveAllItems()
-	holderRef.Disable(false)
-	holderRef.DeleteWhenAble()
-
-	StartVendorRestockTimer()
-endFunction
-
-function moveContainerPercentage(ObjectReference source, ObjectReference sink, float moveRatio)
-	debug.trace(self + "moveContainerPercentage() moving " + moveRatio + " percent from "  + source + " to " + sink)
-	Form[] inventory = source.GetInventoryItems()
+Function RemoveShare(ObjectReference stock, float share)
+	Form[] items = stock.GetInventoryItems()
 	int i = 0
-	while (i < inventory.length)
-		int j = getItemCount(inventory[i])
-		float fMove = j*moveRatio
-		float fRem = fMove - Math.floor(fMove)
-		int iMove = Math.floor(fMove) as int
-		
-		debug.trace(self + " moving " + inventory[i] + ", " + iMove + "x, remainder " + fRem)
-		removeItem(inventory[i], iMove, true, sink)
-		
-		if utility.RandomFloat(0, 1) > fRem
-			debug.trace(self + "moveContainerPercentage() remainder item moved " +  inventory[i])
-			removeItem(inventory[i], 1, true, sink)
-		else 
-			debug.trace(self + "moveContainerPercentage() remainder item left " + inventory[i])
+	while i < items.Length
+		float exact = stock.GetItemCount(items[i]) * share
+		int count = Math.Floor(exact)
+		;the part of an item left over is the chance that one more goes
+		if Utility.RandomFloat(0.0, 1.0) < exact - count
+			count += 1
 		endIf
-				
-
+		if count > 0
+			stock.RemoveItem(items[i], count, true)
+		endIf
 		i += 1
 	endWhile
-endFunction
+EndFunction
