@@ -1,5 +1,5 @@
-# A file named to patch.py holds changes to this data: its lists and numbers replace these, and its tables add to these.
-# A vendor, chest or leveled list that the load order lacks is left out, and the report names it.
+# A file named to patch.py holds changes to this data. Its lists and numbers replace these. Its tables add to these, and a name in both takes the file's value.
+# A vendor, chest, leveled list or junk item that the load order lacks is left out, and the run names it.
 
 # The keywords by which a vendor deals in a kind of item: a vendor refuses each one that nothing in their stock holds.
 # The game's ObjectTypeChem covers medicine too, so the addictive chems have their own.
@@ -20,8 +20,24 @@ categories = [
 ]
 # A miscellaneous item worth this or less is junk, which no vendor takes.
 junk_value = 8
-# Currency and tools, which stay in trade whatever they are worth.
-never_junk = ["Caps001", "BobbyPin"]
+# Currency, tools and luxuries, which stay in trade whatever they are worth.
+never_junk = [
+"Caps001",
+"BobbyPin",
+"DLC04_Nukacade_Token01",
+"DLC04_Nukacade_AtomicRollersBall01",
+"DLC04NukaCade_BasketBall01",
+"Cigarette_Off01",
+"Cigarette_Lit01",
+"Cigar_Off01",
+"Cigar_Lit01",
+"Cigar_SanFranOff",
+"Cigar_SanFranLit",
+"MQ105KelloggCigar",
+"MQ106_Cigar",
+]
+# Clothes with this armor rating or more are armor, even where the game does not mark them so.
+armor_rating = 40
 # Armor that a restock never takes, beside all that holds an aspirational mod.
 no_restock = ["DLC03_V118Hat_DONOTPLACE"]
 # The mods of aspirational weapons that the game gives an armor's aspirational mod, which marks no weapon: each gets the weapon's in its place.
@@ -50,6 +66,7 @@ count = 5
 Vault81RepairShopFaction = ["ObjectTypeWeapon", "ObjectTypeArmor"]
 DLC03Acadia_ServicesAster = ["ObjectTypeArmor"]
 DLC03CoA_ServicesArchemist = ["ObjectTypeArmor"]
+DLC03V118Services_GiftStoreFaction = ["ObjectTypeArmor"]
 DLC04VendorFactionAaronCorbett = ["ObjectTypeWeapon"]
 DLC04VendorFactionKatelynAlden = ["ObjectTypeWeapon"]
 
@@ -62,8 +79,11 @@ WorkshopVendorFactionClothing = ["WorkshopVendorChestClothing01", "WorkshopVendo
 WorkshopVendorFactionMisc = ["WorkshopVendorChestMisc01", "WorkshopVendorChestMisc02", "WorkshopVendorChestMisc03", "WorkshopVendorChestMisc04", "WorkshopVendorChestMisc04TraderRylee", "DLC04WorkshopRaiderVendorChestDisciples", "DLC04WorkshopRaiderVendorChestOperators", "DLC04WorkshopRaiderVendorChestPack"]
 WorkshopVendorFactionWeapons = ["WorkshopVendorChestWeapon01", "WorkshopVendorChestWeapon02", "WorkshopVendorChestWeapon03", "WorkshopVendorChestWeapon04", "WorkshopVendorChestWeapon04BSS", "WorkshopVendorChestWeaponRonnieShaw"]
 
-# Leveled lists that lose the entries named.
+# Leveled lists, and vendors' chests, that lose the entries named.
 [removed_entries]
+
+# Vendors' chests that gain the leveled lists named, one of each.
+[added_entries]
 
 # The restock script takes the place of the game's own reset of each vendor's stock.
 [settings]

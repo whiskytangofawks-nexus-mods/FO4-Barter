@@ -3,9 +3,10 @@
 fetch reads the load order; resolve, which is pure, makes the world from what fetch read."""
 import json
 import tomllib
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import medit
 from medit import JsonRecord
@@ -64,6 +65,7 @@ class Config:
     categories: tuple[str, ...]
     junk_value: int
     never_junk: frozenset[str]
+    armor_rating: int
     no_restock: tuple[str, ...]
     weapon_mods: tuple[str, ...]
     caps_list: str
@@ -71,6 +73,7 @@ class Config:
     deals_in: Mapping[str, frozenset[str]]
     also_sells_from: Mapping[str, tuple[str, ...]]
     removed_entries: Mapping[str, frozenset[str]]
+    added_entries: Mapping[str, tuple[str, ...]]
     settings: Mapping[str, float]
     values: Mapping[str, int]
 
@@ -102,17 +105,58 @@ class World:
         return form_key
 
 
+def _is_names(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(name, str) for name in value)
+
+
+def _is_whole(value: object) -> bool:
+    # Python counts true as an int.
+    return type(value) is int
+
+
+def _is_number(value: object) -> bool:
+    return _is_whole(value) or isinstance(value, float)
+
+
+# The tables that take any name, with what each holds for it.
+OPEN_TABLES: Mapping[str, Callable[[object], bool]] = {
+    'deals_in': _is_names, 'also_sells_from': _is_names, 'removed_entries': _is_names, 'added_entries': _is_names, 'settings': _is_number, 'values': _is_whole}
+
+
+def _fits(shipped: object, value: object) -> bool:
+    return _is_names(value) if isinstance(shipped, list) else type(value) is type(shipped)
+
+
+def _changed(name: str, shipped: Any, value: Any) -> Any:
+    """What the data holds under a name, once a file changes it."""
+    if not _fits(shipped, value):
+        raise ValueError(f'{name} cannot be {value!r}.')
+    if not isinstance(shipped, dict):
+        return value
+    for key, held in value.items():
+        if name not in OPEN_TABLES and key not in shipped:
+            raise ValueError(f'The patcher has no {name}.{key} to change.')
+        if not (OPEN_TABLES[name](held) if name in OPEN_TABLES else _fits(shipped[key], held)):
+            raise ValueError(f'{name}.{key} cannot be {held!r}.')
+    return shipped | value
+
+
 def load(changes: Path | None = None) -> Config:
     """The patcher's own data, with the changes a file makes to it."""
     data = tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))
     changed = tomllib.loads(changes.read_text(encoding='utf-8')) if changes is not None else {}
     if unknown := changed.keys() - data.keys():
         raise ValueError(f'The patcher has no {", ".join(sorted(unknown))} to change.')
-    data |= {name: data[name] | value if isinstance(value, dict) else value for name, value in changed.items()}
-    return Config(data['patch']['plugin'], data['patch']['mod'], tuple(data['patch']['built_later']), tuple(data['categories']), data['junk_value'], frozenset(data['never_junk']), tuple(data['no_restock']), tuple(data['weapon_mods']), data['caps']['list'], data['caps']['count'],
-                  {name: frozenset(kinds) for name, kinds in data['deals_in'].items()},
-                  {name: tuple(containers) for name, containers in data['also_sells_from'].items()},
-                  {name: frozenset(lists) for name, lists in data['removed_entries'].items()}, data['settings'], data['values'])
+    data |= {name: _changed(name, data[name], value) for name, value in changed.items()}
+    return Config(plugin=data['patch']['plugin'], mod=data['patch']['mod'], built_later=tuple(data['patch']['built_later']),
+                  categories=tuple(data['categories']), junk_value=data['junk_value'], never_junk=frozenset(data['never_junk']),
+                  armor_rating=data['armor_rating'], no_restock=tuple(data['no_restock']), weapon_mods=tuple(data['weapon_mods']),
+                  caps_list=data['caps']['list'], caps_count=data['caps']['count'],
+                  deals_in={name: frozenset(kinds) for name, kinds in data['deals_in'].items()},
+                  also_sells_from={name: tuple(containers) for name, containers in data['also_sells_from'].items()},
+                  removed_entries={name: frozenset(entries) for name, entries in data['removed_entries'].items()},
+                  added_entries={name: tuple(lists) for name, lists in data['added_entries'].items()},
+                  settings=data['settings'], values=data['values'])
 
 
 def _listed(texts: Iterable[str]) -> str:
@@ -137,16 +181,13 @@ def fetch(without: Collection[str]) -> Records:
 
 def _present(config: Config, vendors: Collection[Vendor], form_keys: Collection[tuple[str, str]]) -> tuple[Config, tuple[str, ...]]:
     """The data without the names that the load order lacks, and those names."""
-    chests = {name for names in config.also_sells_from.values() for name in names if (CONTAINER, name) not in form_keys}
-    lists = {name for held, removed in config.removed_entries.items() for name in (held, *removed) if (LEVELED_LIST, name) not in form_keys}
-    armor = {name for name in config.no_restock if (ARMOR, name) not in form_keys}
-    mods = {name for name in config.weapon_mods if (FORM_LIST, name) not in form_keys}
+    editor_ids = {editor_id for _, editor_id in form_keys}
+    chests = {name for names in (*config.also_sells_from.values(), config.added_entries) for name in names if (CONTAINER, name) not in form_keys}
+    junk = {name for name in config.never_junk if (MISC, name) not in form_keys}
+    entries = {name for held, removed in config.removed_entries.items() for name in (held, *removed)} - editor_ids
     factions = (config.deals_in.keys() | config.also_sells_from.keys()) - {vendor.faction.editor_id for vendor in vendors}
-    return replace(config, also_sells_from={faction: tuple(name for name in names if name not in chests) for faction, names in config.also_sells_from.items()},
-                   removed_entries={held: removed - lists for held, removed in config.removed_entries.items() if held not in lists},
-                   no_restock=tuple(name for name in config.no_restock if name not in armor),
-                   weapon_mods=tuple(name for name in config.weapon_mods if name not in mods)), tuple(
-        sorted(chests | lists | factions | armor | mods))
+    return replace(config, also_sells_from={faction: tuple(name for name in names if name not in chests) for faction, names in config.also_sells_from.items()}), tuple(
+        sorted(chests | junk | entries | factions))
 
 
 def resolve(records: Records, config: Config) -> World:

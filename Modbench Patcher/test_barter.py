@@ -8,7 +8,9 @@ from barter import (
     CAPS,
     NO_SALE,
     OBJECT_TYPE_ARMOR,
+    POWER_ARMOR,
     SHARED_REFUSALS,
+    UNKNOWN_STOCK,
     Patched,
     Trade,
     new_records,
@@ -19,8 +21,8 @@ from world import Config, Copy, Records, World, load, resolve
 FOOD, WEAPON, LOOSE_MOD = 'food', 'weapon', 'loose_mod'
 CLOTHING_KEYWORD = '000800:Patch.esp'
 RESTOCK = {'Name': 'TimedVendorRestock'}
-RULES = Config(plugin='Patch.esp', mod='Patch', built_later=(), categories=('ObjectTypeFood', 'ObjectTypeWeapon'), junk_value=8, never_junk=frozenset({'BobbyPin'}), no_restock=(), weapon_mods=(), caps_list='LL_Caps_Change', caps_count=5,
-               deals_in={}, also_sells_from={}, removed_entries={}, settings={}, values={})
+RULES = Config(plugin='Patch.esp', mod='Patch', built_later=(), categories=('ObjectTypeFood', 'ObjectTypeWeapon'), junk_value=8, never_junk=frozenset({'BobbyPin'}), armor_rating=40, no_restock=(), weapon_mods=(), caps_list='LL_Caps_Change', caps_count=5,
+               deals_in={}, also_sells_from={}, removed_entries={}, added_entries={}, settings={}, values={})
 
 
 def record(record_type: str, form_key: str, load_order: int = 0, editor_id: str | None = None, **body: Any) -> Copy:
@@ -122,13 +124,27 @@ def test_the_data_makes_an_item_worthless_and_no_vendor_takes_it() -> None:
 def test_armor_is_no_clothing() -> None:
     patched = plan(world(record('armo', 'dress', Name='Dress', Value=10), record('armo', 'plate', Name='Plate', Value=10, Keywords=[OBJECT_TYPE_ARMOR]),
                          record('armo', 'skin', Name='Skin', Value=10, MajorFlags=['NonPlayable'])))
-    assert [body['FormKey'] for body in patched.clothing] == ['dress']
+    assert [(body['FormKey'], body['Keywords']) for body in patched.apparel] == [('dress', [CLOTHING_KEYWORD])]
+
+
+def test_clothes_with_the_rating_of_armor_are_armor() -> None:
+    patched = plan(world(record('armo', 'coat', Name='Coat', Value=10, ArmorRating=39), record('armo', 'plate', Name='Plate', Value=10, ArmorRating=40)))
+    assert [(body['FormKey'], body['Keywords']) for body in patched.apparel] == [('coat', [CLOTHING_KEYWORD]), ('plate', [OBJECT_TYPE_ARMOR])]
+
+
+@pytest.mark.parametrize('body', [{'Value': 10}, {'Name': 'Suit'}, {'Name': 'Frame', 'Value': 10, 'Keywords': [POWER_ARMOR]}])
+def test_what_has_no_name_or_value_or_is_power_armor_is_no_clothing(body: dict[str, Any]) -> None:
+    assert plan(world(record('armo', 'piece', **body))).apparel == ()
 
 
 def test_a_restock_keeps_the_armor_the_data_names_which_stays_clothing() -> None:
     patched = plan(world(record('armo', 'hat', Name='Hat', Value=10, Keywords=['own']), no_restock=('hat',)))
-    assert [(body['FormKey'], body['Keywords']) for body in patched.no_restock] == [('hat', ['own', CLOTHING_KEYWORD, 'keep'])]
-    assert patched.clothing == ()
+    assert [(body['FormKey'], body['Keywords']) for body in patched.apparel] == [('hat', ['own', CLOTHING_KEYWORD, 'keep'])]
+
+
+def test_a_restock_keeps_armor_that_the_game_marks_too() -> None:
+    patched = plan(world(record('armo', 'plate', Name='Plate', Value=10, Keywords=[OBJECT_TYPE_ARMOR]), no_restock=('plate',)))
+    assert [body['Keywords'] for body in patched.apparel] == [[OBJECT_TYPE_ARMOR, 'keep']]
 
 
 def test_an_aspirational_weapon_gets_the_weapon_mod_in_place_of_the_armor_mod() -> None:
@@ -145,6 +161,61 @@ def test_doctors_lose_the_chems_the_data_removes_and_so_refuse_them() -> None:
     assert [entry['Data']['Reference'] for entry in plan(held).lists[0]['Entries']] == ['stew']
 
 
+def test_a_doctor_loses_the_chems_that_their_chest_holds_and_the_patch_keeps_the_rest() -> None:
+    patched = plan(world(faction(), container('chest', ['pistol', 'stew']), removed_entries={'chest': frozenset({'pistol'})}))
+    assert 'ObjectTypeWeapon' in only_trade(patched).refused
+    assert [entry['Item']['Item'] for entry in patched.containers[0]['Items']] == ['stew', 'LL_Caps_Change']
+
+
+def test_a_chest_gains_the_lists_the_data_adds_and_their_vendor_deals_in_them() -> None:
+    patched = plan(world(faction(), container('chest', ['pistol']), leveled('meals', 'stew'), added_entries={'chest': ('meals',)}))
+    assert 'ObjectTypeFood' not in only_trade(patched).refused
+    assert [(entry['Item']['Item'], entry['Item']['Count']) for entry in patched.containers[0]['Items']] == [('pistol', 1), ('meals', 1), ('LL_Caps_Change', 5)]
+
+
+def test_a_vendor_deals_in_what_they_stock_whatever_their_own_list_refuses() -> None:
+    trade = only_trade(plan(world(faction(VendorBuySellList='own'), container('chest', ['stew', 'cup']), record('flst', 'own', Items=[FOOD, 'cup', 'toys']))))
+    assert trade.refusals is not None and trade.refusals['Items'] == [NO_SALE, 'keys', 'toys', WEAPON, CLOTHING_KEYWORD]
+    assert trade.own_list == 'own'
+
+
+def test_a_vendor_whose_list_is_the_shared_one_has_no_list_of_their_own() -> None:
+    assert only_trade(plan(world(faction(VendorBuySellList=SHARED_REFUSALS), container('chest', ['stew'])))).own_list == ''
+
+
+def test_caps_are_no_stock() -> None:
+    assert only_trade(plan(world(faction(), container('chest', ['LL_Caps_Change'])))).kept == UNKNOWN_STOCK
+
+
+def test_two_vendors_who_share_a_chest_get_one_copy_of_it() -> None:
+    assert len(plan(world(faction(), faction('other'), container('chest', ['stew']))).containers) == 1
+
+
+def test_lists_that_hold_each_other_end() -> None:
+    held = world(faction(), container('chest', ['one']), leveled('one', 'two', 'stew'), leveled('two', 'one'))
+    assert 'ObjectTypeFood' not in only_trade(plan(held)).refused
+
+
+def test_a_chest_keeps_its_other_flags() -> None:
+    held = world(faction(), record('cont', 'chest', Items=[{'Item': {'Item': 'stew', 'Count': 1}}], Flags=['ShowOwner', 'Respawns']))
+    assert plan(held).containers[0]['Flags'] == ['ShowOwner']
+
+
+def test_a_faction_without_the_vendor_flag_is_no_vendor() -> None:
+    assert plan(world(record('fact', 'gang', MerchantContainer='reference'), container('chest', ['stew']))).trades == ()
+
+
+def test_only_misc_items_worth_the_junk_value_or_less_are_junk_and_keep_their_keywords() -> None:
+    patched = plan(world(record('misc', 'cheap', Value=8, Keywords=['own']), record('misc', 'dear', Value=9), record('misc', 'unsold', Value=1, Keywords=[NO_SALE]),
+                         record('ammo', 'round', Value=1), never_junk=frozenset({'BobbyPin', 'Caps001'})))
+    assert {body['FormKey']: body['Keywords'] for body in patched.junk} == {'cup': [NO_SALE], 'cheap': ['own', NO_SALE], 'unsold': [NO_SALE]}
+
+
+def test_a_setting_gets_its_new_value() -> None:
+    patched = plan(world(record('gmst', 'fBarterMax', Data=1.2), settings={'fBarterMax': 1.65}))
+    assert [body['Data'] for body in patched.settings] == [1.65]
+
+
 def test_the_winning_copy_is_the_latest() -> None:
     held = world(faction(), container('chest', ['stew']), record('cont', 'chest', 5, Items=[{'Item': {'Item': 'pistol', 'Count': 1}}]))
     assert only_trade(plan(held)).refused == ('ObjectTypeFood', 'ObjectTypeClothing')
@@ -152,8 +223,8 @@ def test_the_winning_copy_is_the_latest() -> None:
 
 def test_a_vendor_a_chest_or_a_list_that_the_load_order_lacks_is_left_out_and_named() -> None:
     held = world(faction(), container('chest', ['stew']), container('linked', ['pistol']), deals_in={'other vendor': frozenset()},
-                 also_sells_from={'vendor': ('linked', 'other chest')}, removed_entries={'other list': frozenset({'chems'})}, no_restock=('other hat',), weapon_mods=('other mods',))
-    assert held.absent == ('chems', 'other chest', 'other hat', 'other list', 'other mods', 'other vendor')
+                 also_sells_from={'vendor': ('linked', 'other chest')}, removed_entries={'other list': frozenset({'chems'})}, never_junk=frozenset({'BobbyPin', 'token'}), added_entries={'added chest': ('chems',)})
+    assert held.absent == ('added chest', 'chems', 'other chest', 'other list', 'other vendor', 'token')
     assert only_trade(plan(held)).refused == ('ObjectTypeClothing',)
 
 
@@ -176,8 +247,20 @@ def test_a_file_of_changes_adds_to_the_tables_and_replaces_the_rest(tmp_path: Pa
     assert changed.settings == {**shipped.settings, 'fBarterMax': 2.0}
 
 
-def test_a_change_to_what_the_data_lacks_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize(('text', 'message'), [
+    ('junk = 3', 'no junk to change'),
+    ('[patch]\nplugn = "Mine.esp"', 'no patch.plugn to change'),
+    ('junk_value = "3"', 'junk_value cannot be'),
+    ('junk_value = true', 'junk_value cannot be'),
+    ('categories = [1]', 'categories cannot be'),
+    ('caps = 5', 'caps cannot be'),
+    ('[caps]\ncount = "5"', 'caps.count cannot be'),
+    ('[deals_in]\nvendor = "ObjectTypeArmor"', 'deals_in.vendor cannot be'),
+    ('[settings]\nfBarterMax = "2"', 'settings.fBarterMax cannot be'),
+    ('[values]\nmoney = 0.5', 'values.money cannot be'),
+])
+def test_a_change_the_data_does_not_take_fails(tmp_path: Path, text: str, message: str) -> None:
     changes = tmp_path / 'changes.toml'
-    changes.write_text('junk = 3\n', encoding='utf-8')
-    with pytest.raises(ValueError, match='no junk to change'):
+    changes.write_text(text, encoding='utf-8')
+    with pytest.raises(ValueError, match=message):
         load(changes)

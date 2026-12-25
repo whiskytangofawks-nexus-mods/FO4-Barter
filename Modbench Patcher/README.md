@@ -1,20 +1,23 @@
 # Barter's Modbench patcher
 
-Makes a patch for your load order. Each vendor buys only the kinds of item that they stock, holds few caps, and restocks by Barter's script. No vendor takes junk.
+Makes a patch for your load order. Most vendors then buy only the kinds of item that they stock. Each vendor holds few caps, and restocks by Barter's script. No vendor whose list it writes takes junk.
 
-Install Barter first. Then, in Modbench:
+It needs [Barter](https://www.nexusmods.com/fallout4/mods/72654) and [Modbench](https://www.nexusmods.com/skyrimspecialedition/mods/204847).
 
-1. Create an empty mod named `Barter - Patch`, and enable it.
-2. Run this in a Modbench terminal, from the instance's folder:
+1. Unzip this folder anywhere outside the game and your mods.
+2. In Modbench, create an empty mod named `Barter - Patch`, and enable it.
+3. Run this in a Modbench terminal, with `python` in place of `python3` on Windows:
 
    ```sh
-   python3 "mods/Barter/Modbench Patcher/patch.py"
+   python3 "<the folder>/patch.py"
    ```
 
-3. Enable `Barter - Patch.esp`, load it after the mods that change vendors, leveled lists and items, and deploy.
+4. Enable `Barter - Patch.esp`, load it after the mods that change vendors, leveled lists and items, and deploy.
 
 Run it again each time those mods change.
 
-To change the rules, write a file of your own changes to [barter.toml](barter.toml), and name it after `patch.py`. The run then also writes `report.txt` beside your file: what each vendor refuses, and every item that counts as junk or clothing.
+A vendor keeps their own list when it names what they buy, or when a script fills their stock. The game no longer resets any vendor, so a shop that a mod adds to settlements needs its chests in `also_sells_from` to restock.
+
+To change the rules, write a file of your own changes to [barter.toml](barter.toml), and name it after `patch.py`. The run then also writes `report.txt` beside your file: what each vendor refuses, and every item that counts as junk, clothing or armor.
 
 Use this patcher or the FO4Edit patching script, not both.
