@@ -25,9 +25,11 @@ ARMOR = 'armo'
 SETTING = 'gmst'
 KEYWORD = 'kywd'
 OBJECT_MOD = 'omod'
-WHOLE_TYPES = (FACTION, CONTAINER, LEVELED_LIST, FORM_LIST, MISC, ARMOR, SETTING, KEYWORD)
+COMPONENT = 'cmpo'
+WHOLE_TYPES = (FACTION, CONTAINER, LEVELED_LIST, FORM_LIST, MISC, ARMOR, SETTING, KEYWORD, COMPONENT)
 OTHER_ITEM_TYPES = ('weap', 'ammo', 'alch', 'book', 'keym', OBJECT_MOD)
 KEYWORDS = 'Keywords'
+LOOSE_ITEM = 'LooseMod'
 ENTRIES = 'Entries'
 DATA = 'Data'
 REFERENCE = 'Reference'
@@ -47,11 +49,19 @@ class Copy:
     editor_id: str | None
     body: JsonRecord
 
+    @property
+    def name(self) -> str:
+        """The name in lower case, in English where the record holds several."""
+        held = self.body.get('Name') or ''
+        if isinstance(held, dict):
+            held = held.get('Value') or next((text['String'] for text in held.get('Values') or [] if text['Language'] == 'English'), '')
+        return held.casefold()
+
 
 @dataclass(frozen=True)
 class Records:
-    """What fetch reads: each copy of every record of the types the rules reach, the keywords of each copy of any other item, and the container that
-    each merchant container reference places."""
+    """What fetch reads: each copy of every record of the types the rules reach, the keywords of each copy of any other item, with the loose item of each
+    object mod, and the container that each merchant container reference places."""
     copies: tuple[Copy, ...]
     item_keywords: tuple[Copy, ...]
     placed: Mapping[str, str]
@@ -65,6 +75,9 @@ class Config:
     categories: tuple[str, ...]
     junk_value: int
     never_junk: frozenset[str]
+    trade_items: frozenset[str]
+    medical_component: str
+    dealer_stock: Mapping[str, int]
     armor_rating: int
     no_restock: tuple[str, ...]
     weapon_mods: tuple[str, ...]
@@ -150,6 +163,8 @@ def load(changes: Path | None = None) -> Config:
     data |= {name: _changed(name, data[name], value) for name, value in changed.items()}
     return Config(plugin=data['patch']['plugin'], mod=data['patch']['mod'], built_later=tuple(data['patch']['built_later']),
                   categories=tuple(data['categories']), junk_value=data['junk_value'], never_junk=frozenset(data['never_junk']),
+                  trade_items=frozenset(name.casefold() for name in data['trade_items']), medical_component=data['medical_component'],
+                  dealer_stock=data['dealer_stock'],
                   armor_rating=data['armor_rating'], no_restock=tuple(data['no_restock']), weapon_mods=tuple(data['weapon_mods']),
                   caps_list=data['caps']['list'], caps_count=data['caps']['count'],
                   deals_in={name: frozenset(kinds) for name, kinds in data['deals_in'].items()},
@@ -172,22 +187,23 @@ def _copies(columns: str, types: Collection[str], without: Collection[str]) -> t
 def fetch(without: Collection[str]) -> Records:
     """Reads the active load order without the plugins named."""
     copies = _copies('body', WHOLE_TYPES, without)
-    item_keywords = _copies(f"json_object('{KEYWORDS}', json_extract(body, '$.{KEYWORDS}'))::VARCHAR AS body", OTHER_ITEM_TYPES, without)
+    item_keywords = _copies(f"json_object('{KEYWORDS}', json_extract(body, '$.{KEYWORDS}'), '{LOOSE_ITEM}', json_extract(body, '$.{LOOSE_ITEM}'))::VARCHAR AS body", OTHER_ITEM_TYPES, without)
     references = {held.body[MERCHANT_CONTAINER] for held in copies if held.record_type == FACTION and held.body.get(MERCHANT_CONTAINER)}
     placed = {row['form_key']: row['base'] for row in medit.select(
         f'SELECT form_key, base FROM records WHERE is_active AND is_winner AND form_key IN ({_listed(sorted(references))})')}
     return Records(copies, item_keywords, placed)
 
 
-def _present(config: Config, vendors: Collection[Vendor], form_keys: Collection[tuple[str, str]]) -> tuple[Config, tuple[str, ...]]:
+def _present(config: Config, vendors: Collection[Vendor], form_keys: Collection[tuple[str, str]], misc_names: Collection[str]) -> tuple[Config, tuple[str, ...]]:
     """The data without the names that the load order lacks, and those names."""
     editor_ids = {editor_id for _, editor_id in form_keys}
     chests = {name for names in (*config.also_sells_from.values(), config.added_entries) for name in names if (CONTAINER, name) not in form_keys}
-    junk = {name for name in config.never_junk if (MISC, name) not in form_keys}
+    items = {name for name in config.never_junk if (MISC, name) not in form_keys} | (config.trade_items - set(misc_names))
+    components = {config.medical_component} if (COMPONENT, config.medical_component) not in form_keys else set()
     entries = {name for held, removed in config.removed_entries.items() for name in (held, *removed)} - editor_ids
     factions = (config.deals_in.keys() | config.also_sells_from.keys()) - {vendor.faction.editor_id for vendor in vendors}
     return replace(config, also_sells_from={faction: tuple(name for name in names if name not in chests) for faction, names in config.also_sells_from.items()}), tuple(
-        sorted(chests | junk | entries | factions))
+        sorted(chests | items | components | entries | factions))
 
 
 def resolve(records: Records, config: Config) -> World:
@@ -196,5 +212,5 @@ def resolve(records: Records, config: Config) -> World:
                   if held.record_type == FACTION and VENDOR in (held.body.get(FLAGS) or [])}
     vendors = tuple(Vendor(winners[faction], container) for faction, container in sorted(sells_from.items()) if container is not None and container in winners)
     form_keys = {(held.record_type, held.editor_id): held.form_key for held in winners.values() if held.editor_id}
-    present, absent = _present(config, vendors, form_keys)
+    present, absent = _present(config, vendors, form_keys, {held.name for held in winners.values() if held.record_type == MISC})
     return World(winners, vendors, present, form_keys, absent)

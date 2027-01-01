@@ -1,4 +1,5 @@
 """The rules of trade: what each vendor carries and refuses, and what no vendor takes."""
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
@@ -7,6 +8,7 @@ from medit import JsonRecord
 
 from world import (
     ARMOR,
+    COMPONENT,
     CONTAINER,
     DATA,
     ENTRIES,
@@ -17,6 +19,7 @@ from world import (
     KEYWORD,
     KEYWORDS,
     LEVELED_LIST,
+    LOOSE_ITEM,
     MISC,
     OBJECT_MOD,
     REFERENCE,
@@ -37,6 +40,12 @@ POWER_ARMOR = '04D8A1:Fallout4.esm'
 LOOSE_MOD = 'ObjectTypeLooseMod'
 CLOTHING = 'ObjectTypeClothing'
 CLOTHING_KEYWORD = 0x800
+JUNK = 'ObjectTypeJunk'
+MEDICAL_TOOL = 'ObjectTypeMedicalTool'
+# The last FormIDs of a small plugin: the vendors' lists take those from the first up.
+GOODS_KEYWORDS = {JUNK: 0xFFE, MEDICAL_TOOL: 0xFFF}
+SHIPMENT = 'shipment'
+COMPONENTS = 'Components'
 NO_RESTOCK = 'Barter_NoRestock'
 ARMOR_ASPIRATION = 'mod_Aspiration_Armor_'
 WEAPON_ASPIRATION = 'mod_Aspiration_Weapon_IncreasedCost_10'
@@ -71,9 +80,14 @@ class Patched:
     containers: tuple[JsonRecord, ...]
     lists: tuple[JsonRecord, ...]
     junk: tuple[JsonRecord, ...]
+    other_misc: tuple[JsonRecord, ...]
     apparel: tuple[JsonRecord, ...]
     weapon_mods: tuple[JsonRecord, ...]
     settings: tuple[JsonRecord, ...]
+
+
+def goods_keywords(config: Config) -> dict[str, str]:
+    return {name: config.own_form_key(form_id) for name, form_id in GOODS_KEYWORDS.items()}
 
 
 def _keywords(held: Copy) -> list[str]:
@@ -129,21 +143,39 @@ class Market:
         return found
 
     @cached_property
-    def junk(self) -> Mapping[str, Copy]:
-        """Each miscellaneous item that no vendor takes, and each one whose value the data sets."""
+    def misc(self) -> Mapping[str, Copy]:
+        """Each miscellaneous item that the patch changes: one no vendor takes, one only the dealers in its kind take, and one whose value the data sets."""
         values = {self.world.named(MISC, name): value for name, value in self.world.config.values.items()}
         loose_mod = self.world.named(KEYWORD, LOOSE_MOD)
+        # The game leaves the keyword off some loose mods.
+        loose_items = {held.body.get(LOOSE_ITEM) for held in self.world.records.values() if held.record_type == OBJECT_MOD}
         found = {}
         for held in self.world.records.values():
-            if held.record_type != MISC or held.editor_id in self.world.config.never_junk or loose_mod in _keywords(held):
+            if held.record_type != MISC or held.editor_id in self.world.config.never_junk or loose_mod in _keywords(held) or held.form_key in loose_items:
                 continue
             is_set = held.form_key in values
             value = values.get(held.form_key, held.body.get(VALUE) or 0)
             # An item an author gave no value is a quest item or a script's own.
-            if (is_set or value > 0) and value <= self.world.config.junk_value:
-                priced = replace(held, body={**held.body, VALUE: value})
-                found[held.form_key] = priced if NO_SALE in _keywords(priced) else _with_keyword(priced, NO_SALE)
+            if not is_set and value <= 0:
+                continue
+            priced = replace(held, body={**held.body, VALUE: value})
+            kind = self._kind(priced)
+            if kind is not None and kind not in _keywords(priced):
+                found[held.form_key] = _with_keyword(priced, kind)
+            elif is_set or kind == NO_SALE:
+                found[held.form_key] = priced
         return found
+
+    def _kind(self, held: Copy) -> str | None:
+        """The keyword of what an item is, or None where every vendor takes it."""
+        config = self.world.config
+        if held.name in config.trade_items or SHIPMENT in (held.editor_id or '').casefold():
+            return None
+        medical = self.world.form_keys.get((COMPONENT, config.medical_component))
+        gives = {part['Component'] for part in held.body.get(COMPONENTS) or []}
+        if medical in gives:
+            return goods_keywords(config)[MEDICAL_TOOL]
+        return NO_SALE if held.body[VALUE] <= config.junk_value else goods_keywords(config)[JUNK]
 
     def goods(self, form_keys: Iterable[str]) -> frozenset[str]:
         """Every item the records give, through each leveled list."""
@@ -171,8 +203,12 @@ class Market:
         return self.goods(item for chest in self.chests(vendor) for item in _items(chest)) - {CAPS}
 
     def keywords(self, stock: Iterable[str]) -> frozenset[str]:
-        sold = (self.apparel.get(good) or self.world.records.get(good) for good in stock)
-        return frozenset(keyword for held in sold if held is not None for keyword in _keywords(held))
+        """The keywords of the kinds the vendor deals in. A few pieces of junk or a few medical tools make no dealer, and a dealer in junk deals in medical tools."""
+        sold = (self.apparel.get(good) or self.misc.get(good) or self.world.records.get(good) for good in stock)
+        counted = Counter(keyword for held in sold if held is not None for keyword in _keywords(held))
+        own = goods_keywords(self.world.config)
+        dealt = {own[name] for name, least in self.world.config.dealer_stock.items() if counted[own[name]] >= least}
+        return frozenset(counted.keys() - own.values() | dealt | ({own[MEDICAL_TOOL]} if own[JUNK] in dealt else set()))
 
 
 def _entry(form_key: str, count: int) -> JsonRecord:
@@ -211,7 +247,8 @@ def _trade(market: Market, vendor: Vendor, list_id: int) -> Trade:
     if not (stock := market.stock(vendor)):
         return Trade(vendor, None, None, (), UNKNOWN_STOCK)
     editor_id = faction.editor_id or ''
-    kinds = {**{name: world.named(KEYWORD, name) for name in world.config.categories}, CLOTHING: world.config.own_form_key(CLOTHING_KEYWORD)}
+    kinds = {**{name: world.named(KEYWORD, name) for name in world.config.categories}, CLOTHING: world.config.own_form_key(CLOTHING_KEYWORD),
+             **goods_keywords(world.config)}
     sold = market.keywords(stock)
     refused = tuple(name for name, keyword in kinds.items() if keyword not in sold and name not in world.config.deals_in.get(editor_id, ()))
     own = world.records.get(faction.body.get(REFUSALS) or '')
@@ -227,16 +264,20 @@ def _trade(market: Market, vendor: Vendor, list_id: int) -> Trade:
 
 def plan(world: World) -> Patched:
     market = Market(world)
+    no_sale = {form_key for form_key, held in market.misc.items() if NO_SALE in _keywords(held)}
     # A script fills the others, so the patch leaves them to it.
     chests = {chest.form_key: chest for vendor in world.vendors for chest in market.chests(vendor) if chest.body.get(ITEMS)}
     settings = (world.records[world.named(SETTING, name)].body | {DATA: value} for name, value in world.config.settings.items())
     return Patched(trades=tuple(_trade(market, vendor, FIRST_LIST + index) for index, vendor in enumerate(world.vendors)),
                    containers=tuple(_container(market, chests[form_key]) for form_key in sorted(chests)),
                    lists=tuple(held.body for held in market.restocked.values() if held.record_type == LEVELED_LIST),
-                   junk=tuple(held.body for held in market.junk.values()), apparel=tuple(held.body for held in market.apparel.values()),
+                   junk=tuple(held.body for form_key, held in market.misc.items() if form_key in no_sale),
+                   other_misc=tuple(held.body for form_key, held in market.misc.items() if form_key not in no_sale),
+                   apparel=tuple(held.body for held in market.apparel.values()),
                    weapon_mods=tuple(_weapon_mods(world, name) for name in world.config.weapon_mods), settings=tuple(settings))
 
 
 def new_records(patched: Patched, config: Config) -> Iterator[tuple[str, JsonRecord]]:
-    yield KEYWORD, {'FormKey': config.own_form_key(CLOTHING_KEYWORD), 'EditorID': CLOTHING}
+    for name, form_id in {CLOTHING: CLOTHING_KEYWORD, **GOODS_KEYWORDS}.items():
+        yield KEYWORD, {'FormKey': config.own_form_key(form_id), 'EditorID': name}
     yield from ((FORM_LIST, trade.refusals) for trade in patched.trades if trade.refusals is not None)

@@ -36,6 +36,26 @@ never_junk = [
 "MQ105KelloggCigar",
 "MQ106_Cigar",
 ]
+# Luxuries that no vendor refuses whatever they are worth, by their names in the game. Shipments and loose mods are no junk either.
+trade_items = [
+"Pack of Cigarettes",
+"Preserved Cigarette Pack",
+"Cigarette Carton",
+"Undamaged Cigarettes",
+"Cigar Box",
+"Box of San Francisco Sunlights",
+"Flip Lighter",
+"Unused Flip Lighter",
+"Gold Plated Flip Lighter",
+"Gold Bar",
+"Silver Bar",
+"Gold Watch",
+"Silver Pocket Watch",
+"Silver Locket",
+"Deathclaw Hide",
+]
+# What gives this component when scrapped is a medical tool, by EditorID. Home Unimprovement adds it.
+medical_component = "c_MedicalEquipment"
 # Clothes with this armor rating or more are armor, even where the game does not mark them so.
 armor_rating = 40
 # Armor that a restock never takes, beside all that holds an aspirational mod.
@@ -56,13 +76,21 @@ mod = "Barter - Patch"
 # Plugins built from what the patch makes: the patch reads the load order without them.
 built_later = []
 
+# How many different items of a kind a vendor must stock to deal in it. One who stocks fewer neither buys nor sells it. A dealer in junk deals in medical tools too.
+[dealer_stock]
+ObjectTypeJunk = 30
+ObjectTypeMedicalTool = 4
+
 # What a vendor carries in place of the caps lists in their stock: 5 rolls of 1 to 9 caps.
 [caps]
 list = "LL_Caps_Change"
 count = 5
 
-# A vendor cannot sell what they refuse, and these sell a unique that their stock does not hold.
+# A vendor cannot sell what they refuse, and these sell a unique that their stock does not hold. The doctors take medical tools, which they do not stock.
 [deals_in]
+REDoctorVendorFaction = ["ObjectTypeMedicalTool"]
+Vault81MedicineFaction = ["ObjectTypeMedicalTool"]
+WorkshopVendorFactionClinic = ["ObjectTypeMedicalTool"]
 Vault81RepairShopFaction = ["ObjectTypeWeapon", "ObjectTypeArmor"]
 DLC03Acadia_ServicesAster = ["ObjectTypeArmor"]
 DLC03CoA_ServicesArchemist = ["ObjectTypeArmor"]
