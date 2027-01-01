@@ -1,5 +1,7 @@
-# Uploads a release's zip to Nexus as the next version of this mod's file, and then the Modbench patcher as the next version of its own.
-# LitR's tools/publish-mod makes the release.
+# Uploads a release to Nexus as the next version of its file. The release's tag says which file:
+# - v<version>: the mod, from the release's zip. LitR's tools/publish-mod makes the release.
+# - patcher-v<version>: the Modbench patcher, from its folder at the tag. Push the commit, and then:
+#   gh release create patcher-v<version> -R whiskytangofawks-nexus-mods/FO4-Barter --target <commit> --latest=false --title "Barter - Modbench Patcher <version>" --notes "<changelog>"
 name: Publish to Nexus
 
 on:
@@ -18,19 +20,11 @@ jobs:
   publish:
     runs-on: ubuntu-slim
     timeout-minutes: 15
-    strategy:
-      # The patcher needs the mod's new version, so it goes up second, and not at all when the mod's upload fails.
-      max-parallel: 1
-      matrix:
-        # Any version of each file, by the ID the Nexus page shows.
-        include:
-          - file: "328369"
-            requirements: .github/nexus-requirements.json
-          - file: "428433"
-            requirements: .github/nexus-requirements-patcher.json
-            folder: Modbench Patcher
     env:
-      NEXUS_FILE: ${{ matrix.file }}
+      IS_PATCHER: ${{ startsWith(github.event.release.tag_name, 'patcher-v') }}
+      # Any version of the file, by the ID the Nexus page shows.
+      NEXUS_FILE: ${{ startsWith(github.event.release.tag_name, 'patcher-v') && '428433' || '328369' }}
+      REQUIREMENTS: .github/nexus-requirements${{ startsWith(github.event.release.tag_name, 'patcher-v') && '-patcher' || '' }}.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,15 +36,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-          FOLDER: ${{ matrix.folder }}
         run: |
-          if [ -n "$FOLDER" ]; then
-            git archive -o "Barter - $FOLDER ${TAG#v}.zip" HEAD "$FOLDER" ":(exclude)$FOLDER/test_*.py"
+          version=${TAG#patcher-}
+          version=${version#v}
+          if [ "$IS_PATCHER" = true ]; then
+            git archive -o "Barter - Modbench Patcher $version.zip" HEAD "Modbench Patcher" ":(exclude)Modbench Patcher/test_*.py"
           else
             gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.zip'
           fi
           echo "zip=$(ls *.zip)" >> "$GITHUB_ENV"
-          echo "version=${TAG#v}" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_ENV"
 
       # The upload takes Nexus's own IDs, not the ones its pages show. The new version keeps the name, description and
       # default-download flag of the file's latest version: the user edits those on Nexus.
@@ -84,7 +79,7 @@ jobs:
         env:
           KEY: ${{ secrets.NEXUSMODS_API_KEY }}
         run: |
-          req=${{ matrix.requirements }}
+          req=$REQUIREMENTS
           api() { curl -fsS -H "apikey: $KEY" "https://api.nexusmods.com/v3$1"; }
           ids='{}'
           for id in $(jq -r '.files[]?[]' "$req" | sort -u); do
@@ -111,7 +106,8 @@ jobs:
           version: ${{ env.version }}
           changelog: ${{ github.event.release.body }}
           archive_existing_version: true
-          update_mod_version: true
+          # The page shows the mod's version, not the patcher's.
+          update_mod_version: ${{ env.IS_PATCHER != 'true' }}
 
       # A mod shows file requirements only once it stops using the legacy mod-level ones.
       - name: Set the requirements
